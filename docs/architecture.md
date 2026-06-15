@@ -10,7 +10,7 @@ Browser (React + Vite)
 FastAPI (async)
   routers/jobs.py       CRUD, upload, leaderboard, export
   routers/candidates.py Detail, rescore, interviews, CV preview, PDF
-  services/claude.py    Requirement extraction + evaluation (structured output)
+  services/ai.py        Requirement extraction + evaluation (structured output)
   services/scoring.py   Weighted overall score + batch orchestration
   services/parsing.py   PDF/DOCX → text
         │

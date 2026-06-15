@@ -82,7 +82,7 @@ async def score_candidate(
     3. Persist Evaluation row, update candidate status.
     """
     from app.models import Candidate, Evaluation
-    from app.services.claude import evaluate_candidate
+    from app.services.ai import evaluate_candidate
 
     async with session_factory() as session:
         candidate = await session.get(Candidate, candidate_id)
@@ -143,7 +143,7 @@ async def score_candidate(
                 recommendation=eval_result.recommendation,
                 summary=eval_result.summary,
                 reasoning=eval_result.reasoning,
-                model=settings.claude_model,
+                model=settings.gemini_model,
             )
             session.add(evaluation)
 

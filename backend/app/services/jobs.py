@@ -157,7 +157,7 @@ async def extract_requirements_for_job(
     session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     """Background task: extract requirements and update job in the database."""
-    from app.services.claude import extract_requirements
+    from app.services.ai import extract_requirements
 
     async with session_factory() as session:
         job = await session.get(Job, job_id)
