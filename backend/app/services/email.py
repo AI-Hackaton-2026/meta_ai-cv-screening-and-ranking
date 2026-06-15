@@ -15,7 +15,7 @@ import httpx
 
 from app.config import settings
 from app.models import Candidate, Job
-from app.schemas import InterviewInviteCreate
+from app.schemas.interview import InterviewInviteCreate
 
 MAILJET_SEND_URL = "https://api.mailjet.com/v3.1/send"
 

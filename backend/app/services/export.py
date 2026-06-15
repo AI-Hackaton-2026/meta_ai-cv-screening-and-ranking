@@ -3,12 +3,32 @@ Export service: generate CSV shortlists and per-candidate PDF reports.
 """
 
 import csv
+import html
 import io
+import re
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover
     from reportlab.platypus.flowables import Flowable
+
+FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def safe_csv_cell(value: object) -> object:
+    if not isinstance(value, str):
+        return value
+    if value.startswith(FORMULA_PREFIXES):
+        return f"'{value}"
+    return value
+
+
+def safe_download_filename(stem: str, suffix: str, extension: str) -> str:
+    safe_stem = re.sub(r"[^a-zA-Z0-9._-]+", "_", stem.strip().lower()).strip("._-")
+    safe_suffix = re.sub(r"[^a-zA-Z0-9._-]+", "_", suffix.strip().lower()).strip("._-")
+    safe_extension = re.sub(r"[^a-zA-Z0-9]+", "", extension.strip().lower()) or "bin"
+    base = "_".join(part for part in (safe_stem[:40], safe_suffix) if part)
+    return f"{base or 'download'}.{safe_extension}"
 
 
 def generate_shortlist_csv(job: object, candidates: list) -> bytes:
@@ -43,15 +63,15 @@ def generate_shortlist_csv(job: object, candidates: list) -> bytes:
         writer.writerow(
             [
                 rank,
-                cand.name,
-                cand.original_filename,
+                safe_csv_cell(cand.name),
+                safe_csv_cell(cand.original_filename),
                 f"{ev.overall_score:.1f}",
                 f"{cs.get('skills', {}).get('score', '-')}",
                 f"{cs.get('experience', {}).get('score', '-')}",
                 f"{cs.get('education', {}).get('score', '-')}",
                 f"{cs.get('domain_fit', {}).get('score', '-')}",
-                ev.recommendation,
-                ev.summary,
+                safe_csv_cell(ev.recommendation),
+                safe_csv_cell(ev.summary),
             ]
         )
 
@@ -138,8 +158,8 @@ def generate_candidate_pdf(candidate: object) -> bytes:
     story.append(Paragraph(f"Generated: {gen_time} &nbsp;|&nbsp; Model: {ev.model}", meta_style))
     story.append(HRFlowable(width="100%", color=VIOLET, thickness=1, spaceAfter=8))
 
-    story.append(Paragraph(f"Candidate: <b>{candidate.name}</b>", heading2_style))  # type: ignore[attr-defined]
-    story.append(Paragraph(f"File: {candidate.original_filename}", meta_style))  # type: ignore[attr-defined]
+    story.append(Paragraph(f"Candidate: <b>{html.escape(candidate.name)}</b>", heading2_style))  # type: ignore[attr-defined]
+    story.append(Paragraph(f"File: {html.escape(candidate.original_filename)}", meta_style))  # type: ignore[attr-defined]
     story.append(Spacer(1, 6))
 
     rec_table = Table(

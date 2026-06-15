@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
 from app.db import create_tables
+from app.exceptions import register_exception_handlers
 from app.routers import candidates, jobs
 
 logging.basicConfig(
@@ -44,6 +45,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+register_exception_handlers(app)
 app.include_router(jobs.router)
 app.include_router(candidates.router)
 

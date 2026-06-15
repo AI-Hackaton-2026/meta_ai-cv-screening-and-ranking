@@ -1,5 +1,5 @@
 /**
- * TanStack Query v6 hooks.
+ * TanStack Query hooks.
  * All server state flows through these hooks — pages import from here,
  * never call the API directly.
  */
@@ -152,6 +152,17 @@ export function useRescoreForJob(jobId) {
     mutationFn: (candidateId) => candidatesApi.rescore(candidateId),
     onSuccess: (_, candidateId) => {
       qc.invalidateQueries({ queryKey: keys.candidate(candidateId) });
+      qc.invalidateQueries({ queryKey: keys.leaderboard(jobId) });
+      qc.invalidateQueries({ queryKey: keys.batchStatus(jobId) });
+    },
+  });
+}
+
+export function useRescoreAllForJob(jobId) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => jobsApi.rescoreCandidates(jobId),
+    onSuccess: () => {
       qc.invalidateQueries({ queryKey: keys.leaderboard(jobId) });
       qc.invalidateQueries({ queryKey: keys.batchStatus(jobId) });
     },

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { CalendarDays, Clock3, Eye, Mail, MapPin, Send, UserRound, Video, X } from "lucide-react";
+import { CalendarDays, Clock3, Eye, Mail, MapPin, Send, UserRound, Video } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { Dialog } from "@/components/ui/Dialog";
 
 const DURATIONS = [30, 45, 60, 90];
 
@@ -12,18 +13,7 @@ export function ScheduleInterviewDialog({ open, candidate, jobTitle, onClose, on
   useEffect(() => {
     if (!open) return;
     setForm(defaults);
-
-    const handleKey = (event) => {
-      if (event.key === "Escape") onClose?.();
-    };
-
-    document.addEventListener("keydown", handleKey);
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", handleKey);
-      document.body.style.overflow = "";
-    };
-  }, [defaults, onClose, open]);
+  }, [defaults, open]);
 
   if (!open || !candidate) return null;
 
@@ -48,33 +38,16 @@ export function ScheduleInterviewDialog({ open, candidate, jobTitle, onClose, on
   };
 
   return (
-    <div
-      className="mh-overlay"
-      onClick={(event) => event.target === event.currentTarget && onClose?.()}
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title="Schedule interview"
+      size="lg"
+      className="mh-interview-modal"
+      bodyClassName="mh-modal-body"
     >
-      <div
-        className="mh-modal mh-interview-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="schedule-interview-title"
-      >
-        <button className="mh-icon-btn mh-modal-x" onClick={onClose} aria-label="Close">
-          <X size={18} />
-        </button>
-
-        <div className="mh-modal-head">
-          <div className="mh-modal-head-icon">
-            <CalendarDays size={20} strokeWidth={2.1} />
-          </div>
-          <div>
-            <h2 id="schedule-interview-title" className="mh-modal-title">
-              Schedule interview
-            </h2>
-            <p className="mh-modal-subtitle">Prepare an invitation for {candidate.name}.</p>
-          </div>
-        </div>
-
-        <form onSubmit={handleSubmit} className="mh-modal-body">
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          <p className="mh-modal-subtitle">Prepare an invitation for {candidate.name}.</p>
           <Field label="Candidate email" icon={<Mail size={14} />} required>
             <input
               autoFocus
@@ -187,9 +160,8 @@ export function ScheduleInterviewDialog({ open, candidate, jobTitle, onClose, on
               Send invitation
             </Button>
           </div>
-        </form>
-      </div>
-    </div>
+      </form>
+    </Dialog>
   );
 }
 

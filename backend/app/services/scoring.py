@@ -13,12 +13,14 @@ process_job_candidates(job_id, candidate_ids, session_factory) -> None
 
 import asyncio
 import logging
+from collections.abc import Mapping
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.config import settings
-from app.schemas import DEFAULT_WEIGHTS
+from app.constants import DEFAULT_WEIGHTS
 
 logger = logging.getLogger(__name__)
 
@@ -36,7 +38,7 @@ def get_semaphore() -> asyncio.Semaphore:
 
 def compute_overall_score(
     category_scores: dict[str, dict],
-    weights: dict[str, int] | None,
+    weights: Mapping[Any, int] | None,
 ) -> float:
     """
     Weighted average: Σ(weight_i × score_i) / 100.

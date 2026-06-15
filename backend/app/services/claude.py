@@ -5,7 +5,7 @@ Two public async functions:
   extract_requirements(job) -> ExtractionResult
   evaluate_candidate(job, requirements, cv_text) -> EvaluationResult
 
-Both use Claude's structured output feature (output_format=PydanticModel)
+Both use Claude's structured output feature (output_format with Pydantic models)
 which guarantees the response matches our Pydantic schemas.
 
 Model is read from settings.claude_model so it can be changed without a code
@@ -14,19 +14,19 @@ deploy. All calls are retried once on transient API errors.
 
 import logging
 import re
-from typing import cast
+from collections.abc import Mapping
+from typing import Any, cast
 
 import anthropic
 
 from app.config import settings
-from app.schemas import (
+from app.constants import (
     DEFAULT_WEIGHTS,
     VALID_CATEGORIES,
-    EvaluationResult,
-    ExtractionResult,
-    PromptEvaluationResult,
-    RequirementMatch,
 )
+from app.schemas.evaluation import EvaluationResult, PromptEvaluationResult
+from app.schemas.llm import ExtractionResult
+from app.schemas.requirement import RequirementMatch
 
 logger = logging.getLogger(__name__)
 
@@ -147,7 +147,7 @@ def _build_requirements_block(requirements: list) -> str:
     return "\n".join(lines) if lines else "No requirements extracted yet."
 
 
-def _valid_category_weights(weights: dict[str, int]) -> bool:
+def _valid_category_weights(weights: Mapping[Any, int]) -> bool:
     return (
         set(weights) == VALID_CATEGORIES
         and sum(weights.values()) == 100
