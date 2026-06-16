@@ -30,6 +30,8 @@ export const jobsApi = {
       .then((r) => r.data);
   },
   clearCandidates: (jobId) => apiClient.delete(`/jobs/${jobId}/candidates`).then((r) => r.data),
+  rescoreCandidates: (jobId) =>
+    apiClient.post(`/jobs/${jobId}/candidates/rescore`).then((r) => r.data),
 
   getLeaderboard: (jobId, params = {}) =>
     apiClient.get(`/jobs/${jobId}/candidates`, { params }).then((r) => r.data),
@@ -48,3 +50,11 @@ export const candidatesApi = {
   previewCv: (id) => `${BASE_URL}/candidates/${id}/cv-preview`,
   exportPdf: (id) => `${BASE_URL}/candidates/${id}/export?format=pdf`,
 };
+
+export function apiErrorMessage(error, fallback = "Request failed.") {
+  const detail = error?.response?.data?.detail;
+  if (Array.isArray(detail)) {
+    return detail[0]?.msg ?? fallback;
+  }
+  return detail || error?.message || fallback;
+}

@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
 from app.db import create_tables
+from app.exceptions import register_exception_handlers
 from app.routers import candidates, jobs
 
 logging.basicConfig(
@@ -22,7 +23,7 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await create_tables()
-    logger.info("MetaHire API started. Model: %s", settings.claude_model)
+    logger.info("MetaHire API started. Model: %s", settings.gemini_model)
     yield
     logger.info("MetaHire API shutting down.")
 
@@ -44,10 +45,11 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+register_exception_handlers(app)
 app.include_router(jobs.router)
 app.include_router(candidates.router)
 
 
 @app.api_route("/health", methods=["GET", "HEAD"], tags=["meta"])
 async def health() -> dict:
-    return {"status": "ok", "model": settings.claude_model}
+    return {"status": "ok", "model": settings.gemini_model}

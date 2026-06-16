@@ -24,7 +24,7 @@ metahire/
 │   │   │   └── candidates.py
 │   │   └── services/
 │   │       ├── parsing.py  # PDF/DOCX -> text
-│   │       ├── claude.py   # Claude API calls (structured outputs)
+│   │       ├── ai.py       # AI provider calls (structured outputs)
 │   │       ├── scoring.py  # weighted scoring + batch orchestrator
 │   │       └── export.py   # CSV + PDF export
 │   ├── .env.example      # Template — copy to .env and fill in
@@ -179,7 +179,7 @@ Categories: `skills`, `experience`, `education`, `domain_fit`
 
 ## Prompting / AI Service
 
-Service: `backend/app/services/claude.py`
+Service: `backend/app/services/ai.py`
 
 - `extract_requirements(job)` → extracts must-have/nice-to-have requirements from job description
 - `evaluate_candidate(job, requirements, cv_text)` → full structured evaluation

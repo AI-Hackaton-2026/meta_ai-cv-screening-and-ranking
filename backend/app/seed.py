@@ -117,10 +117,10 @@ async def seed() -> None:
             logger.info("Created job: %s (id=%s)", job_data["title"], job_id)
 
             # Run extraction before scoring so candidate evaluations can reference requirements.
-            from app.routers.jobs import _trigger_extraction
+            from app.services.jobs import extract_requirements_for_job
             from app.services.scoring import process_job_candidates
 
-            await _trigger_extraction(job_id)
+            await extract_requirements_for_job(job_id, AsyncSessionLocal)
             if candidate_ids:
                 await process_job_candidates(candidate_ids, AsyncSessionLocal)
 

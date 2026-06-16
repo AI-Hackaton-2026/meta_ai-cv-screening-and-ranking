@@ -1,36 +1,43 @@
 """
-Claude AI service.
+Gemini AI service.
 
 Two public async functions:
   extract_requirements(job) -> ExtractionResult
   evaluate_candidate(job, requirements, cv_text) -> EvaluationResult
 
-Both use Claude's structured output feature (output_format=PydanticModel)
+Both use Gemini's structured output feature (Pydantic response schemas)
 which guarantees the response matches our Pydantic schemas.
 
-Model is read from settings.claude_model so it can be changed without a code
+Model is read from settings.gemini_model so it can be changed without a code
 deploy. All calls are retried once on transient API errors.
 """
 
+import asyncio
 import logging
 import re
-from typing import cast
+from collections.abc import Mapping
+from typing import Any, cast
 
-import anthropic
+# import anthropic
+from google import genai
+from google.genai import errors, types
+from pydantic import BaseModel, ValidationError
 
 from app.config import settings
-from app.schemas import (
+from app.constants import (
     DEFAULT_WEIGHTS,
     VALID_CATEGORIES,
-    EvaluationResult,
-    ExtractionResult,
-    PromptEvaluationResult,
-    RequirementMatch,
 )
+from app.schemas.evaluation import EvaluationResult, PromptEvaluationResult
+from app.schemas.llm import ExtractionResult
+from app.schemas.requirement import RequirementMatch
 
 logger = logging.getLogger(__name__)
 
-_client = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key)
+# Previous Claude client kept for rollback:
+# _client = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key)
+_client = genai.Client(api_key=settings.gemini_api_key)
+GEMINI_MAX_OUTPUT_TOKENS = 8192
 
 REQUIREMENTS_EXTRACTION_PROMPT = """\
 You are an expert technical recruiter. Analyse the job title and description below \
@@ -147,7 +154,7 @@ def _build_requirements_block(requirements: list) -> str:
     return "\n".join(lines) if lines else "No requirements extracted yet."
 
 
-def _valid_category_weights(weights: dict[str, int]) -> bool:
+def _valid_category_weights(weights: Mapping[Any, int]) -> bool:
     return (
         set(weights) == VALID_CATEGORIES
         and sum(weights.values()) == 100
@@ -185,36 +192,75 @@ def _to_evaluation_result(prompt_result: PromptEvaluationResult) -> EvaluationRe
     )
 
 
-async def _call_claude[T](prompt: str, output_schema: type[T], attempt: int = 1) -> T:
+async def _call_gemini[T: BaseModel](prompt: str, output_schema: type[T], attempt: int = 1) -> T:
     """
-    Make a single structured-output call to Claude.
+    Make a single structured-output call to Gemini.
     Retries once on APIError (network hiccup, rate limit 429, etc.).
     """
     try:
-        # `messages.create()` lacks `output_format` in this SDK — stream API returns parsed output.
-        async with _client.messages.stream(
-            model=settings.claude_model,
-            max_tokens=4096,
-            messages=[{"role": "user", "content": prompt}],
-            output_format=output_schema,  # type: ignore[arg-type]
-        ) as stream:
-            async for _event in stream:
-                pass
-            final_message = await stream.get_final_message()
-            return cast(T, final_message.parsed_output)
-    except anthropic.APIStatusError as e:
-        if attempt < 3 and e.status_code in {429, 503, 529}:
-            logger.warning("Claude API status %s, retrying attempt %s…", e.status_code, attempt + 1)
-            import asyncio
-
-            await asyncio.sleep(30 if e.status_code == 429 else 3)
-            return await _call_claude(prompt, output_schema, attempt=attempt + 1)
+        response = await _client.aio.models.generate_content(
+            model=settings.gemini_model,
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                max_output_tokens=GEMINI_MAX_OUTPUT_TOKENS,
+                response_mime_type="application/json",
+                response_schema=output_schema,
+                temperature=0.2,
+            ),
+        )
+        if response.parsed is not None:
+            return cast(T, response.parsed)
+        if not response.text:
+            raise RuntimeError("Gemini returned an empty response")
+        return output_schema.model_validate_json(response.text)
+    except ValidationError as e:
+        if attempt < 2:
+            logger.warning("Gemini returned malformed JSON, retrying attempt %s...", attempt + 1)
+            await asyncio.sleep(1)
+            return await _call_gemini(prompt, output_schema, attempt=attempt + 1)
+        raise RuntimeError("Gemini returned malformed JSON after retry") from e
+    except errors.APIError as e:
+        if attempt < 3 and e.code in {429, 503, 529}:
+            logger.warning("Gemini API status %s, retrying attempt %s...", e.code, attempt + 1)
+            await asyncio.sleep(30 if e.code == 429 else 3)
+            return await _call_gemini(prompt, output_schema, attempt=attempt + 1)
         raise
+
+
+# Previous Claude call kept for rollback:
+# async def _call_claude[T](prompt: str, output_schema: type[T], attempt: int = 1) -> T:
+#     """
+#     Make a single structured-output call to Claude.
+#     Retries once on APIError (network hiccup, rate limit 429, etc.).
+#     """
+#     try:
+#         # `messages.create()` lacks `output_format` in this SDK.
+#         # The stream API returns parsed output.
+#         async with _client.messages.stream(
+#             model=settings.claude_model,
+#             max_tokens=4096,
+#             messages=[{"role": "user", "content": prompt}],
+#             output_format=output_schema,  # type: ignore[arg-type]
+#         ) as stream:
+#             async for _event in stream:
+#                 pass
+#             final_message = await stream.get_final_message()
+#             return cast(T, final_message.parsed_output)
+#     except anthropic.APIStatusError as e:
+#         if attempt < 3 and e.status_code in {429, 503, 529}:
+#             logger.warning(
+#                 "Claude API status %s, retrying attempt %s...",
+#                 e.status_code,
+#                 attempt + 1,
+#             )
+#             await asyncio.sleep(30 if e.status_code == 429 else 3)
+#             return await _call_claude(prompt, output_schema, attempt=attempt + 1)
+#         raise
 
 
 async def extract_requirements(job: object) -> ExtractionResult:
     """
-    Ask Claude to extract requirements from a job description.
+    Ask Gemini to extract requirements from a job description.
     Returns ExtractionResult with must_have, nice_to_have, and suggested_weights.
     """
     prompt = REQUIREMENTS_EXTRACTION_PROMPT.format(
@@ -222,7 +268,9 @@ async def extract_requirements(job: object) -> ExtractionResult:
         description=job.description,  # type: ignore[attr-defined]
     )
     try:
-        result = cast(ExtractionResult, await _call_claude(prompt, ExtractionResult))
+        # Previous Claude call:
+        # result = cast(ExtractionResult, await _call_claude(prompt, ExtractionResult))
+        result = cast(ExtractionResult, await _call_gemini(prompt, ExtractionResult))
     except Exception as e:
         logger.exception(
             "Requirement extraction failed for job %s: %s",
@@ -246,7 +294,7 @@ async def evaluate_candidate(
     cv_text: str,
 ) -> EvaluationResult:
     """
-    Ask Claude to evaluate a candidate CV against the job and its requirements.
+    Ask Gemini to evaluate a candidate CV against the job and its requirements.
     Returns EvaluationResult with scores, matches, strengths, gaps, and recommendation.
     Raises on total failure (caller handles status=error).
     """
@@ -261,5 +309,7 @@ async def evaluate_candidate(
         cv_text=cv_text[:12000],  # guard against huge CVs exceeding context
     )
 
-    result = cast(PromptEvaluationResult, await _call_claude(prompt, PromptEvaluationResult))
+    # Previous Claude call:
+    # result = cast(PromptEvaluationResult, await _call_claude(prompt, PromptEvaluationResult))
+    result = cast(PromptEvaluationResult, await _call_gemini(prompt, PromptEvaluationResult))
     return _to_evaluation_result(result)

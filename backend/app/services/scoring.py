@@ -13,12 +13,14 @@ process_job_candidates(job_id, candidate_ids, session_factory) -> None
 
 import asyncio
 import logging
+from collections.abc import Mapping
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.config import settings
-from app.schemas import DEFAULT_WEIGHTS
+from app.constants import DEFAULT_WEIGHTS
 
 logger = logging.getLogger(__name__)
 
@@ -36,7 +38,7 @@ def get_semaphore() -> asyncio.Semaphore:
 
 def compute_overall_score(
     category_scores: dict[str, dict],
-    weights: dict[str, int] | None,
+    weights: Mapping[Any, int] | None,
 ) -> float:
     """
     Weighted average: Σ(weight_i × score_i) / 100.
@@ -80,7 +82,7 @@ async def score_candidate(
     3. Persist Evaluation row, update candidate status.
     """
     from app.models import Candidate, Evaluation
-    from app.services.claude import evaluate_candidate
+    from app.services.ai import evaluate_candidate
 
     async with session_factory() as session:
         candidate = await session.get(Candidate, candidate_id)
@@ -141,7 +143,7 @@ async def score_candidate(
                 recommendation=eval_result.recommendation,
                 summary=eval_result.summary,
                 reasoning=eval_result.reasoning,
-                model=settings.claude_model,
+                model=settings.gemini_model,
             )
             session.add(evaluation)
 

@@ -9,8 +9,12 @@ class Settings(BaseSettings):
         case_sensitive=False,
     )
 
-    anthropic_api_key: str
-    claude_model: str = "claude-sonnet-4-5"
+    # anthropic_api_key: str
+    # claude_model: str = "claude-sonnet-4-5"
+    anthropic_api_key: str | None = None
+    claude_model: str | None = None
+    gemini_api_key: str
+    gemini_model: str = "gemini-2.5-flash"
     max_concurrency: int = 5
     database_url: str
     database_ssl_insecure: bool = False

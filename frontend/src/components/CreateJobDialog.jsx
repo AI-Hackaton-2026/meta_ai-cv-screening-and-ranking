@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Briefcase, FileText, Sparkles, Type, X } from "lucide-react";
+import { FileText, Sparkles, Type } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/Button";
+import { Dialog } from "@/components/ui/Dialog";
 import { SparkleIcon } from "@/components/icons";
 import { useCreateJob } from "@/lib/queries";
+import { apiErrorMessage } from "@/lib/api";
 
 export function CreateJobDialog({ open, onClose }) {
   const navigate = useNavigate();
@@ -13,22 +15,6 @@ export function CreateJobDialog({ open, onClose }) {
   const { mutateAsync: createJob, isPending } = useCreateJob();
   const trimmedDescription = description.trim();
   const isValid = title.trim().length > 0 && trimmedDescription.length >= 10;
-
-  useEffect(() => {
-    if (!open) return;
-
-    const handleKey = (event) => {
-      if (event.key === "Escape") onClose?.();
-    };
-
-    document.addEventListener("keydown", handleKey);
-    document.body.style.overflow = "hidden";
-
-    return () => {
-      document.removeEventListener("keydown", handleKey);
-      document.body.style.overflow = "";
-    };
-  }, [open, onClose]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -41,41 +27,22 @@ export function CreateJobDialog({ open, onClose }) {
       setDescription("");
       navigate(`/jobs/${job.id}`);
     } catch (error) {
-      const detail = error?.response?.data?.detail;
-      const message = Array.isArray(detail)
-        ? "Job description must be at least 10 characters."
-        : detail || "Failed to create job. Is the backend running?";
-      toast.error(message);
+      toast.error(apiErrorMessage(error, "Failed to create job. Is the backend running?"));
     }
   };
 
-  if (!open) return null;
-
   return (
-    <div
-      className="mh-overlay"
-      onClick={(event) => event.target === event.currentTarget && onClose?.()}
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title="Create a new job"
+      size="md"
+      bodyClassName="mh-modal-body"
     >
-      <div className="mh-modal" role="dialog" aria-modal="true" aria-labelledby="create-job-title">
-        <button className="mh-icon-btn mh-modal-x" onClick={onClose} aria-label="Close">
-          <X size={18} />
-        </button>
-
-        <div className="mh-modal-head">
-          <div className="mh-modal-head-icon">
-            <Briefcase size={20} strokeWidth={2.1} />
-          </div>
-          <div>
-            <h2 id="create-job-title" className="mh-modal-title">
-              Create a new job
-            </h2>
-            <p className="mh-modal-subtitle">
-              Claude will read the description and extract requirements automatically.
-            </p>
-          </div>
-        </div>
-
-        <form onSubmit={handleSubmit} className="mh-modal-body">
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <p className="mh-modal-subtitle">
+          Claude will read the description and extract requirements automatically.
+        </p>
           <Field
             label="Job title"
             icon={<Type size={14} strokeWidth={2.25} />}
@@ -124,9 +91,8 @@ export function CreateJobDialog({ open, onClose }) {
               Create job
             </Button>
           </div>
-        </form>
-      </div>
-    </div>
+      </form>
+    </Dialog>
   );
 }
 
