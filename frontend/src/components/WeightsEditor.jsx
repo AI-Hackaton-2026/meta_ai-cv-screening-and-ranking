@@ -16,6 +16,7 @@ const CATEGORIES = [
 export function WeightsEditor({ jobId, currentWeights }) {
   const weights = useMemo(() => completeWeights(currentWeights), [currentWeights]);
   const [importances, setImportances] = useState(() => percentagesToImportances(weights));
+  const [savedImportances, setSavedImportances] = useState(null);
   const [hasChanges, setHasChanges] = useState(false);
   const { mutateAsync: updateJob, isPending } = useUpdateJob(jobId);
 
@@ -23,9 +24,14 @@ export function WeightsEditor({ jobId, currentWeights }) {
 
   useEffect(() => {
     if (!hasChanges) {
-      setImportances(percentagesToImportances(weights));
+      const savedWeights = savedImportances ? importancesToWeights(savedImportances) : null;
+      setImportances(
+        savedWeights && weightsEqual(weights, savedWeights)
+          ? savedImportances
+          : percentagesToImportances(weights)
+      );
     }
-  }, [hasChanges, weights]);
+  }, [hasChanges, savedImportances, weights]);
 
   const handleChange = (key, value) => {
     setImportances((prev) => ({ ...prev, [key]: value }));
@@ -34,7 +40,9 @@ export function WeightsEditor({ jobId, currentWeights }) {
 
   const handleSave = async () => {
     try {
+      const nextImportances = { ...importances };
       await updateJob({ category_weights: computedWeights });
+      setSavedImportances(nextImportances);
       setHasChanges(false);
       toast.success("Weights saved.");
     } catch {
@@ -111,3 +119,7 @@ const IMPORTANCE_LABELS = {
   4: "Important",
   5: "Critical",
 };
+
+function weightsEqual(a, b) {
+  return CATEGORIES.every(({ key }) => a[key] === b[key]);
+}
